@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JobMatch MVP</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <div>
+      <p class="eyebrow">Candidate-first job discovery</p>
+      <h1>JobMatch MVP</h1>
+      <p class="subtitle">Live web job search, direct apply links, personalized ranking, company-site discovery, and an application tracker in one hosted app.</p>
+    </div>
+    <div class="hero-card">
+      <div class="stat"><span>{{ jobs|length }}</span><label>results now</label></div>
+      <div class="stat"><span>{{ applications|length }}</span><label>tracked jobs</label></div>
+      <div class="stat"><span>{{ company_targets|length }}</span><label>company sites</label></div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel sidebar">
+      <h2>Your profile</h2>
+      <form method="post" action="/profile" class="stacked-form">
+        <label>Full name<input name="full_name" value="{{ profile.full_name }}" /></label>
+        <label>Target roles <small>comma separated</small><input name="target_roles" value="{{ profile.target_roles }}" placeholder="accountant, staff accountant, financial analyst" /></label>
+        <label>Skills <small>comma separated</small><input name="skills" value="{{ profile.skills }}" placeholder="excel, audit, sql, python" /></label>
+        <label>Years of experience<input name="years_experience" value="{{ profile.years_experience }}" placeholder="3" /></label>
+        <label>Preferred locations<input name="preferred_locations" value="{{ profile.preferred_locations }}" placeholder="san diego, remote" /></label>
+        <label>Preferred work modes <small>remote, hybrid, onsite</small><input name="work_modes" value="{{ profile.work_modes }}" placeholder="remote, hybrid" /></label>
+        <label>Industries<input name="industries" value="{{ profile.industries }}" placeholder="public accounting, fintech" /></label>
+        <label>Salary target<input name="salary_target" value="{{ profile.salary_target }}" placeholder="$85,000" /></label>
+        <label>Preferred keywords<input name="keywords_include" value="{{ profile.keywords_include }}" placeholder="cpa, sec reporting" /></label>
+        <label>Exclude keywords<input name="keywords_exclude" value="{{ profile.keywords_exclude }}" placeholder="senior manager, director" /></label>
+        <button type="submit">Save profile</button>
+      </form>
+
+      <h2>Company websites</h2>
+      <form method="post" action="/company-targets" class="stacked-form compact">
+        <label>Company name<input name="company_name" placeholder="Deloitte" required /></label>
+        <label>Careers URL<input name="careers_url" placeholder="https://apply.deloitte.com/" required /></label>
+        <button type="submit">Add company site</button>
+      </form>
+      <div class="chips">
+        {% for company in company_targets %}
+          <span class="chip">{{ company.company_name }}</span>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="panel main-panel">
+      <h2>Search jobs</h2>
+      <form method="get" action="/" class="search-grid">
+        <label>Keyword or title<input name="query" value="{{ filters.query }}" placeholder="accounting, tax, python, data analyst" /></label>
+        <label>Category<input name="category" value="{{ filters.category }}" placeholder="Accounting" /></label>
+        <label>Location<input name="location" value="{{ filters.location }}" placeholder="San Diego" /></label>
+        <label>Work mode
+          <select name="work_mode">
+            <option value="any" {% if filters.work_mode == 'any' %}selected{% endif %}>Any</option>
+            <option value="remote" {% if filters.work_mode == 'remote' %}selected{% endif %}>Remote</option>
+            <option value="hybrid" {% if filters.work_mode == 'hybrid' %}selected{% endif %}>Hybrid</option>
+            <option value="onsite" {% if filters.work_mode == 'onsite' %}selected{% endif %}>Onsite</option>
+          </select>
+        </label>
+        <div class="search-actions">
+          <button type="submit">Run live search</button>
+          <a href="/" class="secondary-btn">Clear</a>
+        </div>
+      </form>
+
+      <div class="legend">
+        <span class="dot green"></span> under 1 week
+        <span class="dot yellow"></span> 1 to 3 weeks
+        <span class="dot red"></span> over 3 weeks
+        <span class="dot gray"></span> unknown posted date
+      </div>
+
+      <div class="job-list">
+        {% for job in jobs %}
+          <article class="job-card">
+            <div class="job-header">
+              <div>
+                <h3>{{ job.title }}</h3>
+                <p class="meta">{{ job.company }} · {{ job.location or 'Location not listed' }} · {{ job.work_mode }} · {{ job.category }}</p>
+              </div>
+              <div class="pill-wrap">
+                <span class="pill score">Score {{ job.personalized_score }}</span>
+                <span class="pill {{ job.age_flag }}">{{ job.age_flag|capitalize }}</span>
+              </div>
+            </div>
+            <p>{{ job.summary }}</p>
+            <p class="meta">Found via {{ job.source }} · {{ job.age_note }}</p>
+            {% if job.match_reasons %}
+              <ul class="reasons">
+                {% for reason in job.match_reasons %}
+                  <li>{{ reason }}</li>
+                {% endfor %}
+              </ul>
+            {% endif %}
+            <div class="actions">
+              <a href="{{ job.source_url }}" target="_blank" rel="noreferrer">View listing</a>
+              <a href="{{ job.apply_url }}" target="_blank" rel="noreferrer">Apply now</a>
+            </div>
+            <details>
+              <summary>Track this job</summary>
+              <form method="post" action="/applications" class="stacked-form compact inline-form">
+                <input type="hidden" name="title" value="{{ job.title }}" />
+                <input type="hidden" name="company" value="{{ job.company }}" />
+                <input type="hidden" name="location" value="{{ job.location }}" />
+                <input type="hidden" name="source" value="{{ job.source }}" />
+                <input type="hidden" name="source_url" value="{{ job.source_url }}" />
+                <input type="hidden" name="apply_url" value="{{ job.apply_url }}" />
+                <label>Status
+                  <select name="status">
+                    <option>Interested</option>
+                    <option>Applied</option>
+                    <option>Interviewing</option>
+                    <option>Rejected</option>
+                    <option>Offer</option>
+                  </select>
+                </label>
+                <label>Applied on<input type="date" name="applied_on" /></label>
+                <label>Notes<textarea name="notes" rows="2" placeholder="Why this role fits, referral notes, follow-up timing"></textarea></label>
+                <button type="submit">Save to tracker</button>
+              </form>
+            </details>
+          </article>
+        {% else %}
+          <p class="empty-state">No jobs matched this search. Try a broader keyword, a different work mode, or add more company websites.</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="panel tracker">
+      <h2>Application tracker</h2>
+      {% for application in applications %}
+        <article class="tracker-card">
+          <div class="job-header">
+            <div>
+              <h3>{{ application.title }}</h3>
+              <p class="meta">{{ application.company }} · {{ application.location or 'Location not listed' }}</p>
+            </div>
+            <span class="pill tracker-status">{{ application.status }}</span>
+          </div>
+          <p class="meta">Applied on {{ application.applied_on or 'not set' }}</p>
+          {% if application.notes %}<p>{{ application.notes }}</p>{% endif %}
+          <div class="actions">
+            {% if application.source_url %}<a href="{{ application.source_url }}" target="_blank" rel="noreferrer">Source</a>{% endif %}
+            {% if application.apply_url %}<a href="{{ application.apply_url }}" target="_blank" rel="noreferrer">Apply page</a>{% endif %}
+          </div>
+          <form method="post" action="/applications/{{ application.id }}/status" class="status-form">
+            <select name="status">
+              {% for status in ['Interested', 'Applied', 'Interviewing', 'Rejected', 'Offer'] %}
+                <option value="{{ status }}" {% if status == application.status %}selected{% endif %}>{{ status }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit">Update</button>
+          </form>
+        </article>
+      {% else %}
+        <p class="empty-state">Tracked jobs will appear here after you save them.</p>
+      {% endfor %}
+    </section>
+  </main>
+</body>
+</html>
